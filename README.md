@@ -1,4 +1,4 @@
-# Sondages Twitch (overlay pour OBS)
+# StreamUp : Simple Poll - Twitch Widget
 
 Affiche les sondages Twitch pendant le stream : le titre, les choix, les barres qui bougent
 en direct, et le gagnant mis en avant à la clôture. Ça se branche sur Streamer.bot, qui reçoit
