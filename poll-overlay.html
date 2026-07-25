@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<!--
+  Sondages Twitch — overlay pour OBS
+  Un projet StreamUp, par Kickaxe (Jérémy) · twitch.tv/kick4xe · 2026
+  Partagé à titre personnel (proches, personnes accompagnées via StreamUp). Merci de conserver
+  cette mention et de citer la source en cas de réutilisation ou de partage.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ec742c'/%3E%3Crect x='7' y='17' width='4.5' height='8' rx='1.6' fill='%23fbf9f1'/%3E%3Crect x='13.7' y='11' width='4.5' height='14' rx='1.6' fill='%23fbf9f1'/%3E%3Crect x='20.4' y='7' width='4.5' height='18' rx='1.6' fill='%23fbf9f1'/%3E%3C/svg%3E">
+<title>Sondage Twitch — Overlay (Streamer.bot)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ===== Charte (DA Kickaxe) ===== */
+  :root {
+    --orange: #ec742c;
+    --cream:  #fbf9f1;
+    --dark:   #353535;
+    --blue:   #00B4FF;
+    --font:   'Poppins', sans-serif;
+
+    --panel-bg:   rgba(53, 53, 53, 0.92); /* gris foncé translucide */
+    --track-bg:   rgba(251, 249, 241, 0.15);
+    --radius:     18px;
+    --panel-w:    900px;  /* largeur maximale du panneau (?w=) */
+    --title-size: 30px;   /* taille du titre (?titlesize=) */
+    --label-size: 20px;   /* taille des intitulés de choix (?labelsize=) */
+    --bar-h:      22px;   /* hauteur des barres (?barheight=) */
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent; /* indispensable pour OBS */
+    font-family: var(--font);
+    overflow: hidden;
+  }
+
+  /* Conteneur centré ; positionne/redimensionne la source dans OBS */
+  #stage {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ===== Panneau du sondage ===== */
+  #poll {
+    width: min(var(--panel-w), 92%);
+    background: var(--panel-bg);
+    border-radius: var(--radius);
+    padding: 26px 30px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+
+    /* caché par défaut */
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+    transition: opacity 0.45s ease, transform 0.45s ease;
+    pointer-events: none;
+  }
+  #poll.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  #poll-title {
+    color: var(--cream);
+    font-size: var(--title-size);
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0 0 18px 0;
+    text-align: center;
+  }
+
+  #poll-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .choice {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .choice .row-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .choice .label {
+    color: var(--cream);
+    font-size: var(--label-size);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .choice .stat {
+    color: var(--cream);
+    font-size: 18px;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0.95;
+  }
+  .choice .stat .cnt { opacity: 0.7; font-weight: 500; font-size: 15px; }
+
+  .choice .track {
+    position: relative;
+    width: 100%;
+    height: var(--bar-h);
+    background: var(--track-bg);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .choice .fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--orange);
+    transition: width 0.55s cubic-bezier(0.22, 0.61, 0.36, 1), background 0.3s ease;
+  }
+
+  /* Choix en tête pendant le vote : léger renforcement */
+  .choice.leading .fill { background: var(--orange); }
+  .choice.leading .label { color: #fff; }
+
+  /* Gagnant à la clôture : accent bleu + coche */
+  .choice.winner .fill {
+    background: var(--blue);
+    box-shadow: 0 0 18px rgba(0, 180, 255, 0.55);
+  }
+  .choice.winner .label::after {
+    content: " ✓";
+    color: var(--blue);
+    font-weight: 800;
+  }
+  /* Perdants à la clôture : atténués */
+  #poll.ended .choice:not(.winner) { opacity: 0.55; }
+
+  /* Variante compacte (?compact=1) : même contenu, moins d'encombrement */
+  body.compact #poll { padding: 16px 18px; }
+  body.compact #poll-title { margin-bottom: 12px; }
+  body.compact #poll-choices { gap: 9px; }
+  body.compact .choice { gap: 4px; }
+
+  /* Sans ombre portée (?shadow=0) */
+  body.no-shadow #poll { box-shadow: none; }
+
+  /* ===== Debug (affiché seulement si ?debug=1) ===== */
+  #dbg {
+    position: fixed;
+    left: 10px;
+    top: 10px;
+    max-width: 46%;
+    max-height: 92%;
+    overflow: auto;
+    margin: 0;
+    padding: 10px 12px;
+    background: rgba(0, 0, 0, 0.82);
+    color: #b6f5c0;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    border-radius: 10px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    display: none;
+    z-index: 9999;
+  }
+  body.debug #dbg { display: block; }
+  #dbg .state { color: #ffd9a8; }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <div id="poll">
+      <div id="poll-title"></div>
+      <div id="poll-choices"></div>
+    </div>
+  </div>
+
+  <pre id="dbg"></pre>
+
+<script>
+"use strict";
+
+/* =========================================================================
+   Overlay de sondage Twitch via Streamer.bot
+   - Se branche sur le serveur WebSocket de Streamer.bot
+   - Écoute PollCreated / PollUpdated / PollCompleted
+   - Affiche les barres dans la DA, met en avant le gagnant à la clôture
+
+   IMPORTANT : la structure exacte du "data" des events sondage n'est PAS
+   documentée par Streamer.bot. Le mapping ci-dessous est défensif (plusieurs
+   orthographes tolérées). Active ?debug=1 sur un vrai sondage pour voir le
+   JSON brut et confirmer/ajuster les noms de champs si nécessaire.
+   ========================================================================= */
+
+/* ----- Réglages (modifiables) ----- */
+const CONFIG = {
+  host: '127.0.0.1',       // adresse du serveur WebSocket Streamer.bot
+  port: 8080,              // port du serveur WebSocket Streamer.bot
+  endpoint: '/',           // endpoint du serveur WebSocket
+  includeRewardVotes: true,// compter les votes en points de chaîne (comme Twitch)
+  showPercent: true,       // afficher le pourcentage
+  showCounts: true,        // afficher le nombre de votes
+  hideAfterCompleteMs: 8000, // délai avant de masquer après la clôture (ms)
+  reconnectMs: 2500,       // délai de reconnexion si la connexion tombe
+  debug: false,            // afficher le JSON brut (ou ?debug=1 dans l'URL)
+  test: false              // mode démo : faux sondage en boucle (ou ?test=1 dans l'URL)
+};
+
+/* ----- Surcharges via paramètres d'URL (?debug=1&host=...&port=...) ----- */
+(function applyUrlOverrides() {
+  const q = new URLSearchParams(location.search);
+  if (q.has('debug'))  CONFIG.debug = (q.get('debug') === '1' || q.get('debug') === 'true');
+  if (q.has('host'))   CONFIG.host = q.get('host');
+  if (q.has('port'))   CONFIG.port = parseInt(q.get('port'), 10) || CONFIG.port;
+  if (q.has('endpoint')) CONFIG.endpoint = q.get('endpoint');
+  if (q.has('test'))   CONFIG.test = (q.get('test') === '1' || q.get('test') === 'true');
+
+  // Contenu affiché
+  if (q.get('percent') === '0') CONFIG.showPercent = false;
+  if (q.get('counts') === '0')  CONFIG.showCounts = false;
+  if (q.get('rewards') === '0') CONFIG.includeRewardVotes = false;
+  if (q.has('hideAfter')) CONFIG.hideAfterCompleteMs = parseInt(q.get('hideAfter'), 10) || CONFIG.hideAfterCompleteMs;
+
+  // Apparence — tout se règle dans l'adresse, sans toucher au code
+  const root = document.documentElement.style;
+  const px = function (v, d) { const n = parseInt(v, 10); return (isNaN(n) ? d : n) + 'px'; };
+  if (q.has('w'))         root.setProperty('--panel-w', px(q.get('w'), 900));
+  if (q.has('titlesize')) root.setProperty('--title-size', px(q.get('titlesize'), 30));
+  if (q.has('labelsize')) root.setProperty('--label-size', px(q.get('labelsize'), 20));
+  if (q.has('barheight')) root.setProperty('--bar-h', px(q.get('barheight'), 22));
+  if (q.has('radius'))    root.setProperty('--radius', px(q.get('radius'), 18));
+  if (q.has('accent'))    root.setProperty('--orange', '#' + q.get('accent').replace(/^#/, ''));
+  if (q.has('winner'))    root.setProperty('--blue',   '#' + q.get('winner').replace(/^#/, ''));
+  if (q.has('text'))      root.setProperty('--cream',  '#' + q.get('text').replace(/^#/, ''));
+  if (q.has('panel')) {
+    const hex = q.get('panel').replace(/^#/, '');
+    const a = q.has('panelalpha') ? q.get('panelalpha') : '0.92';
+    const r = parseInt(hex.substr(0, 2), 16), g = parseInt(hex.substr(2, 2), 16), b = parseInt(hex.substr(4, 2), 16);
+    if (!isNaN(r + g + b)) root.setProperty('--panel-bg', 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')');
+  }
+  if (q.has('font')) {
+    const f = q.get('font');
+    root.setProperty('--font', "'" + f + "', sans-serif");
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=' +
+      encodeURIComponent(f).replace(/%20/g, '+') + ':wght@400;500;600;700;800&display=swap';
+    document.head.appendChild(link);
+  }
+  if (q.get('compact') === '1') document.body.classList.add('compact');
+  if (q.get('shadow') === '0')  document.body.classList.add('no-shadow');
+})();
+
+if (CONFIG.debug) document.body.classList.add('debug');
+
+/* ----- Raccourcis DOM ----- */
+const $poll    = document.getElementById('poll');
+const $title   = document.getElementById('poll-title');
+const $choices = document.getElementById('poll-choices');
+const $dbg     = document.getElementById('dbg');
+
+let hideTimer = null;
+let renderedCount = -1; // nb de lignes actuellement construites
+
+/* ----- Utilitaires de lecture défensive ----- */
+function pick(obj /*, ...keys */) {
+  if (!obj || typeof obj !== 'object') return undefined;
+  for (let i = 1; i < arguments.length; i++) {
+    const k = arguments[i];
+    if (obj[k] !== undefined && obj[k] !== null) return obj[k];
+  }
+  return undefined;
+}
+
+function num(v) {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string') {
+    const n = parseInt(v.replace(/[^0-9-]/g, ''), 10);
+    return isNaN(n) ? 0 : n;
+  }
+  return 0;
+}
+
+function choiceVotes(c) {
+  const total  = pick(c, 'totalVotes', 'TotalVotes', 'total_votes');
+  const votes  = pick(c, 'votes', 'Votes');
+  const reward = pick(c, 'rewardVotes', 'RewardVotes', 'channelPointsVotes',
+                         'channel_points_votes', 'reward_votes', 'ChannelPointsVotes');
+
+  if (CONFIG.includeRewardVotes) {
+    if (total !== undefined)  return num(total);          // total = votes + reward (côté Twitch)
+    return num(votes) + num(reward);
+  } else {
+    if (votes !== undefined)  return num(votes);
+    if (total !== undefined && reward !== undefined) return Math.max(0, num(total) - num(reward));
+    return num(total);
+  }
+}
+
+/* Transforme le "data" brut en { title, choices:[{label, votes}] } */
+function normalizePoll(data) {
+  const root = (data && typeof data.poll === 'object' && data.poll) ? data.poll : data;
+
+  const title = pick(root, 'title', 'Title') || pick(data, 'title', 'Title') || '';
+  const arr   = pick(root, 'choices', 'Choices') || pick(data, 'choices', 'Choices') || [];
+
+  const choices = Array.isArray(arr) ? arr.map(function (c) {
+    return {
+      label: pick(c, 'title', 'Title', 'name', 'Name', 'label') || '',
+      votes: choiceVotes(c)
+    };
+  }) : [];
+
+  return { title: String(title), choices: choices };
+}
+
+/* ----- Construction / mise à jour de l'affichage ----- */
+function buildSkeleton(n) {
+  $choices.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const choice = document.createElement('div');
+    choice.className = 'choice';
+    choice.innerHTML =
+      '<div class="row-top">' +
+        '<span class="label"></span>' +
+        '<span class="stat"></span>' +
+      '</div>' +
+      '<div class="track"><div class="fill"></div></div>';
+    $choices.appendChild(choice);
+  }
+  renderedCount = n;
+}
+
+function statText(votes, pct) {
+  const parts = [];
+  if (CONFIG.showPercent) parts.push(pct + '%');
+  if (CONFIG.showCounts)  parts.push('<span class="cnt">' + votes + (votes === 1 ? ' vote' : ' votes') + '</span>');
+  return parts.join(' · ');
+}
+
+function renderPoll(poll, ended) {
+  if (!poll) return;
+
+  $title.textContent = poll.title || 'Sondage';
+
+  if (renderedCount !== poll.choices.length) buildSkeleton(poll.choices.length);
+
+  const total = poll.choices.reduce(function (s, c) { return s + c.votes; }, 0);
+  let maxVotes = -1;
+  for (let i = 0; i < poll.choices.length; i++) {
+    if (poll.choices[i].votes > maxVotes) maxVotes = poll.choices[i].votes;
+  }
+
+  const rows = $choices.children;
+  for (let i = 0; i < poll.choices.length; i++) {
+    const c   = poll.choices[i];
+    const row = rows[i];
+    if (!row) continue;
+
+    const pct = total > 0 ? Math.round((c.votes / total) * 100) : 0;
+
+    row.querySelector('.label').textContent = c.label || ('Choix ' + (i + 1));
+    row.querySelector('.stat').innerHTML     = statText(c.votes, pct);
+    row.querySelector('.fill').style.width   = pct + '%';
+
+    const isTop = (maxVotes > 0 && c.votes === maxVotes);
+    row.classList.toggle('leading', !ended && isTop);
+    row.classList.toggle('winner', ended && isTop);
+  }
+
+  $poll.classList.toggle('ended', !!ended);
+  showPoll();
+
+  if (CONFIG.debug) updateDebugState(poll, total, ended);
+}
+
+function showPoll() {
+  if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+  $poll.classList.add('visible');
+}
+
+function hidePoll() {
+  $poll.classList.remove('visible');
+}
+
+function scheduleHide() {
+  if (hideTimer) clearTimeout(hideTimer);
+  hideTimer = setTimeout(hidePoll, CONFIG.hideAfterCompleteMs);
+}
+
+/* ----- Gestion des events ----- */
+function onPollEvent(type, data) {
+  const poll = normalizePoll(data);
+  if (CONFIG.debug) showDebugRaw(type, data);
+
+  if (type === 'PollCreated') {
+    if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    $poll.classList.remove('ended');
+    renderPoll(poll, false);
+  } else if (type === 'PollUpdated') {
+    renderPoll(poll, false);
+  } else if (type === 'PollCompleted') {
+    renderPoll(poll, true);
+    scheduleHide();
+  }
+}
+
+/* ----- Debug ----- */
+// Le numéro de version évite de se demander quelle copie tourne (cache navigateur, cache OBS,
+// cache d'hébergement) : leçon tirée d'une soirée de débogage sur l'overlay musique.
+const WIDGET_VERSION = '2026-07-25';
+const diag = { ws: 'jamais connecté', events: 0, lastRaw: '', state: '' };
+
+function renderDiag() {
+  if (!CONFIG.debug) return;
+  $dbg.textContent =
+    'Version   : ' + WIDGET_VERSION + '\n' +
+    'Mode      : ' + (CONFIG.test ? 'TEST (faux sondages)' : 'Streamer.bot') + '\n' +
+    'État      : ' + diag.ws + '\n' +
+    'URL       : ws://' + CONFIG.host + ':' + CONFIG.port + CONFIG.endpoint + '\n' +
+    'Événements reçus : ' + diag.events + '\n' +
+    '----------------------------------------\n' +
+    (diag.lastRaw || '(aucun événement pour l\'instant)') + diag.state;
+}
+
+function showDebugRaw(type, data) {
+  diag.events++;
+  try {
+    diag.lastRaw = '[' + type + ']\n' + JSON.stringify(data, null, 2);
+  } catch (e) {
+    diag.lastRaw = '[' + type + '] (impossible de sérialiser le data)';
+  }
+  diag.state = '';
+  renderDiag();
+  // eslint-disable-next-line no-console
+  console.log('[poll-overlay]', type, data);
+}
+function updateDebugState(poll, total, ended) {
+  const lines = poll.choices.map(function (c) {
+    return '  - ' + (c.label || '?') + ' : ' + c.votes;
+  }).join('\n');
+  diag.state = '\n\n--- état interprété ---\n' +
+    'titre : ' + poll.title + '\n' +
+    'total : ' + total + (ended ? ' (clôturé)' : '') + '\n' + lines;
+  renderDiag();
+}
+
+/* ----- Connexion WebSocket Streamer.bot ----- */
+let ws = null;
+
+function connect() {
+  const url = 'ws://' + CONFIG.host + ':' + CONFIG.port + CONFIG.endpoint;
+
+  // Garde-fou : une page servie en https ne peut pas ouvrir une connexion ws:// non
+  // sécurisée (règle du « contenu mixte »). Sans ce message, l'échec serait silencieux.
+  if (location.protocol === 'https:') {
+    diag.ws = 'BLOQUÉ : page en https, connexion locale non sécurisée refusée par le navigateur.\n' +
+              '            Utilisez le fichier en local dans OBS (voir README).';
+    renderDiag();
+  }
+
+  try {
+    ws = new WebSocket(url);
+  } catch (e) {
+    if (CONFIG.debug) console.warn('[poll-overlay] échec création WebSocket', e);
+    setTimeout(connect, CONFIG.reconnectMs);
+    return;
+  }
+
+  ws.onopen = function () {
+    diag.ws = 'CONNECTÉ ✅';
+    renderDiag();
+    if (CONFIG.debug) console.log('[poll-overlay] connecté à', url);
+    const sub = {
+      request: 'Subscribe',
+      id: 'kickaxe-poll-overlay',
+      events: { Twitch: ['PollCreated', 'PollUpdated', 'PollCompleted'] }
+    };
+    ws.send(JSON.stringify(sub));
+  };
+
+  ws.onmessage = function (msg) {
+    let payload;
+    try { payload = JSON.parse(msg.data); }
+    catch (e) { return; }
+
+    // Réponses de service (status/ok aux requêtes) : on ignore
+    if (!payload || !payload.event) return;
+
+    const src  = payload.event.source;
+    const type = payload.event.type;
+    if (src !== 'Twitch') return;
+
+    if (type === 'PollCreated' || type === 'PollUpdated' || type === 'PollCompleted') {
+      onPollEvent(type, payload.data || {});
+    }
+  };
+
+  ws.onclose = function () {
+    if (diag.ws.indexOf('BLOQUÉ') !== 0) {
+      diag.ws = 'DÉCONNECTÉ (nouvelle tentative…)';
+      renderDiag();
+    }
+    if (CONFIG.debug) console.warn('[poll-overlay] connexion fermée, reconnexion…');
+    setTimeout(connect, CONFIG.reconnectMs);
+  };
+
+  ws.onerror = function () {
+    try { ws.close(); } catch (e) { /* noop */ }
+  };
+}
+
+/* ----- Mode test (démo visuelle, sans Streamer.bot) ----- */
+function makeTestData(title, choices) {
+  // choices: [{ label, votes }]
+  return {
+    title: title,
+    choices: choices.map(function (c) {
+      return { title: c.label, votes: c.votes, totalVotes: c.votes, rewardVotes: 0 };
+    })
+  };
+}
+
+function showTestBadge() {
+  if (document.getElementById('test-badge')) return;
+  const b = document.createElement('div');
+  b.id = 'test-badge';
+  b.textContent = 'MODE TEST';
+  b.style.cssText = 'position:fixed;right:12px;top:12px;z-index:9999;' +
+    'background:rgba(236,116,44,0.92);color:#fff;font-family:var(--font);' +
+    'font-weight:700;font-size:13px;letter-spacing:1px;padding:6px 12px;' +
+    'border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,0.3);';
+  document.body.appendChild(b);
+}
+
+function runTest() {
+  showTestBadge();
+
+  const scenarios = [
+    { title: 'Prochain jeu ?',          labels: ['Minecraft', 'Valorant', 'Just Chatting'] },
+    { title: 'On fait quoi ce soir ?',  labels: ['Ranked', 'Chill', 'Sub games'] },
+    { title: 'Ta map préférée ?',       labels: ['Map A', 'Map B', 'Map C', 'Map D'] }
+  ];
+
+  let si = 0;
+
+  function playOne() {
+    const sc = scenarios[si % scenarios.length];
+    si++;
+
+    const labels = sc.labels;
+    let votes = labels.map(function () { return 0; });
+
+    function snapshot() {
+      return labels.map(function (l, i) { return { label: l, votes: votes[i] }; });
+    }
+
+    // Création (toutes les jauges à 0)
+    onPollEvent('PollCreated', makeTestData(sc.title, snapshot()));
+
+    let ticks = 0;
+    const maxTicks = 16;
+
+    const timer = setInterval(function () {
+      ticks++;
+      // chaque choix gagne 0 à 5 votes : les % montent et descendent selon les écarts
+      votes = votes.map(function (v) { return v + Math.floor(Math.random() * 6); });
+
+      onPollEvent('PollUpdated', makeTestData(sc.title, snapshot()));
+
+      if (ticks >= maxTicks) {
+        clearInterval(timer);
+        // Clôture (met en avant le gagnant)
+        onPollEvent('PollCompleted', makeTestData(sc.title, snapshot()));
+        // Recommence après le masquage + une pause
+        setTimeout(playOne, CONFIG.hideAfterCompleteMs + 2500);
+      }
+    }, 800);
+  }
+
+  playOne();
+}
+
+/* ----- Démarrage ----- */
+if (CONFIG.debug) renderDiag();
+if (CONFIG.test) {
+  runTest();
+} else {
+  connect();
+}
+</script>
+</body>
+</html>

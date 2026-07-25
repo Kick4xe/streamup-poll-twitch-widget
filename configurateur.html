@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<!--
+  Sondages Twitch — configurateur
+  Un projet StreamUp, par Kickaxe (Jérémy) · twitch.tv/kick4xe · 2026
+  Partagé à titre personnel (proches, personnes accompagnées via StreamUp). Merci de conserver
+  cette mention et de citer la source en cas de réutilisation ou de partage.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ec742c'/%3E%3Crect x='7' y='17' width='4.5' height='8' rx='1.6' fill='%23fbf9f1'/%3E%3Crect x='13.7' y='11' width='4.5' height='14' rx='1.6' fill='%23fbf9f1'/%3E%3Crect x='20.4' y='7' width='4.5' height='18' rx='1.6' fill='%23fbf9f1'/%3E%3C/svg%3E">
+<title>Sondages Twitch — Configurateur</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --accent:#ec742c; --bg:#1b1b1d; --panel:#26262a; --text:#fbf9f1; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:28px; background:var(--bg); color:var(--text);
+         font-family:'Poppins',sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.sub { margin:0 0 22px; opacity:.7; font-size:13px; }
+  .wrap { display:grid; grid-template-columns:1fr 1fr; gap:22px; max-width:1000px; }
+  fieldset { border:1px solid rgba(251,249,241,.15); border-radius:12px; padding:14px 16px 18px; margin:0 0 16px; }
+  legend { font-size:12px; font-weight:700; letter-spacing:1px; opacity:.75; padding:0 6px; }
+  label { display:block; font-size:12.5px; margin:12px 0 4px; opacity:.9; }
+  input, select { width:100%; padding:7px 9px; border-radius:8px; border:1px solid rgba(251,249,241,.2);
+                  background:#141416; color:var(--text); font-family:inherit; font-size:13px; }
+  input[type=color] { padding:2px; height:34px; }
+  .row { display:flex; gap:10px; }
+  .row > * { flex:1; }
+  .out { background:var(--panel); border-radius:12px; padding:16px; }
+  code#url { display:block; word-break:break-all; font-family:ui-monospace,Consolas,monospace;
+             font-size:12px; line-height:1.5; background:#141416; padding:12px; border-radius:8px;
+             border:1px solid rgba(251,249,241,.12); min-height:70px; }
+  .btns { display:flex; gap:10px; margin-top:12px; }
+  button { flex:1; padding:10px; border:0; border-radius:9px; background:var(--accent); color:#fff;
+           font-family:inherit; font-weight:600; font-size:13px; cursor:pointer; }
+  button.ghost { background:rgba(251,249,241,.12); }
+  .hint { font-size:11.5px; opacity:.62; margin-top:10px; line-height:1.55; }
+  .hint a { color:var(--accent); }
+  .hint code { background:rgba(251,249,241,.1); padding:1px 4px; border-radius:4px; }
+  .warn { border-left:3px solid var(--accent); padding-left:10px; }
+  iframe { width:100%; height:420px; border:0; border-radius:12px; background:#0d0d0f; margin-top:14px; }
+</style>
+</head>
+<body>
+  <h1>Sondages Twitch — Configurateur</h1>
+  <p class="sub">Réglez l'apparence, copiez l'adresse, collez-la dans OBS. Rien à modifier dans le code.</p>
+
+  <div class="wrap">
+    <div>
+      <fieldset>
+        <legend>STYLES PRÉRÉGLÉS</legend>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button type="button" class="ghost" onclick="applyPreset('kickaxe')">Kickaxe</button>
+          <button type="button" class="ghost" onclick="applyPreset('compact')">Compact</button>
+          <button type="button" class="ghost" onclick="applyPreset('large')">Grand écran</button>
+          <button type="button" class="ghost" onclick="applyPreset('sobre')">Sobre</button>
+        </div>
+        <p class="hint" style="margin-top:8px">Un point de départ, tout reste modifiable ensuite.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>ADRESSE DU FICHIER</legend>
+        <label>Chemin ou adresse du dossier</label>
+        <input id="base" value="">
+        <label>Nom du fichier</label>
+        <input id="file" value="poll-overlay.html">
+        <p class="hint">Laissez le dossier vide si le configurateur est à côté de l'overlay.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>TAILLES</legend>
+        <div class="row">
+          <div><label>Largeur max (px)</label><input id="w" type="number" value="900" min="300" max="1600"></div>
+          <div><label>Arrondi (px)</label><input id="radius" type="number" value="18" min="0" max="40"></div>
+        </div>
+        <div class="row">
+          <div><label>Titre (px)</label><input id="titlesize" type="number" value="30" min="14" max="60"></div>
+          <div><label>Choix (px)</label><input id="labelsize" type="number" value="20" min="10" max="40"></div>
+          <div><label>Barres (px)</label><input id="barheight" type="number" value="22" min="6" max="50"></div>
+        </div>
+        <div class="row">
+          <div><label>Version compacte</label>
+            <select id="compact"><option value="">Non</option><option value="1">Oui</option></select>
+          </div>
+          <div><label>Ombre portée</label>
+            <select id="shadow"><option value="">Oui</option><option value="0">Non</option></select>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>COULEURS &amp; POLICE</legend>
+        <div class="row">
+          <div><label>Barres</label><input id="accent" type="color" value="#ec742c"></div>
+          <div><label>Gagnant</label><input id="winner" type="color" value="#00b4ff"></div>
+          <div><label>Textes</label><input id="text" type="color" value="#fbf9f1"></div>
+        </div>
+        <div class="row">
+          <div><label>Fond du panneau</label><input id="panel" type="color" value="#353535"></div>
+          <div><label>Opacité du fond</label><input id="panelalpha" type="number" value="0.92" step="0.02" min="0" max="1"></div>
+        </div>
+        <label>Police (Google Fonts, vide = Poppins)</label>
+        <input id="font" placeholder="Inter, Montserrat…">
+      </fieldset>
+
+      <fieldset>
+        <legend>CONTENU &amp; COMPORTEMENT</legend>
+        <div class="row">
+          <div><label>Pourcentages</label>
+            <select id="percent"><option value="">Afficher</option><option value="0">Masquer</option></select>
+          </div>
+          <div><label>Nombre de votes</label>
+            <select id="counts"><option value="">Afficher</option><option value="0">Masquer</option></select>
+          </div>
+        </div>
+        <label>Votes en points de chaîne</label>
+        <select id="rewards"><option value="">Les compter (comme Twitch)</option><option value="0">Les exclure</option></select>
+        <label>Masquer après la clôture (ms)</label>
+        <input id="hideAfter" type="number" value="8000" step="500" min="0">
+        <div class="row">
+          <div><label>Hôte Streamer.bot</label><input id="host" value="127.0.0.1"></div>
+          <div><label>Port</label><input id="port" type="number" value="8080"></div>
+        </div>
+      </fieldset>
+    </div>
+
+    <div>
+      <div class="out">
+        <label style="margin-top:0">Adresse à utiliser dans OBS</label>
+        <code id="url">…</code>
+        <div class="btns">
+          <button onclick="copyUrl()">Copier l'adresse</button>
+          <button class="ghost" onclick="preview()">Aperçu (démo)</button>
+        </div>
+        <p class="hint warn">
+          <b>Important :</b> cet overlay reçoit ses données de Streamer.bot par une connexion
+          locale. Les navigateurs refusent ce type de connexion depuis une page en https, donc
+          <b>utilisez le fichier en local</b> dans OBS (source Navigateur → cochez « Fichier
+          local ») plutôt qu'une adresse hébergée. Si vous tentez quand même l'hébergement,
+          ouvrez l'overlay avec <code>?debug=1</code> : il vous dira si la connexion est bloquée.
+        </p>
+        <p class="hint">
+          Dans OBS : largeur ~<span id="obsw">1000</span>, hauteur ~<span id="obsh">400</span>.
+          Décochez « Arrêter la source lorsqu'elle n'est pas visible ».
+          Prérequis : Streamer.bot connecté à Twitch, serveur WebSocket démarré
+          (Servers/Clients → WebSocket Server, 127.0.0.1:8080).
+          <br>L'aperçu ci-dessous fait tourner de faux sondages, sans Streamer.bot.
+        </p>
+      </div>
+      <iframe id="prev"></iframe>
+      <p class="hint" style="text-align:center; margin-top:14px">
+        Un projet <b>StreamUp</b>, par <b>Kickaxe</b> · <a href="https://twitch.tv/kick4xe" target="_blank">twitch.tv/kick4xe</a> · 2026
+      </p>
+    </div>
+  </div>
+
+<script>
+"use strict";
+const ids = ['base','file','w','radius','titlesize','labelsize','barheight','compact','shadow',
+             'accent','winner','text','panel','panelalpha','font','percent','counts','rewards',
+             'hideAfter','host','port'];
+const $ = id => document.getElementById(id);
+const hex = v => (v || '').replace(/^#/, '');
+
+const DEFAULTS = { w:'900', radius:'18', titlesize:'30', labelsize:'20', barheight:'22',
+                   accent:'ec742c', winner:'00b4ff', text:'fbf9f1', panel:'353535',
+                   panelalpha:'0.92', hideAfter:'8000', host:'127.0.0.1', port:'8080' };
+
+function buildQuery(withTest) {
+  const p = [];
+  if (withTest) p.push('test=1');
+  ['w','radius','titlesize','labelsize','barheight','hideAfter'].forEach(function (k) {
+    const v = $(k).value;
+    if (v && v !== DEFAULTS[k]) p.push(k + '=' + v);
+  });
+  [['accent','accent'],['winner','winner'],['text','text'],['panel','panel']].forEach(function (pair) {
+    const v = hex($(pair[0]).value).toLowerCase();
+    if (v && v !== DEFAULTS[pair[1]]) p.push(pair[1] + '=' + v);
+  });
+  const pa = $('panelalpha').value; if (pa && pa !== DEFAULTS.panelalpha) p.push('panelalpha=' + pa);
+  const font = $('font').value.trim(); if (font) p.push('font=' + encodeURIComponent(font));
+  if ($('compact').value === '1') p.push('compact=1');
+  if ($('shadow').value === '0')  p.push('shadow=0');
+  if ($('percent').value === '0') p.push('percent=0');
+  if ($('counts').value === '0')  p.push('counts=0');
+  if ($('rewards').value === '0') p.push('rewards=0');
+  const host = $('host').value.trim(); if (host && host !== DEFAULTS.host) p.push('host=' + host);
+  const port = $('port').value;        if (port && port !== DEFAULTS.port) p.push('port=' + port);
+  return p.length ? '?' + p.join('&') : '';
+}
+
+const PRESETS = {
+  kickaxe: { w:900,  radius:18, titlesize:30, labelsize:20, barheight:22, compact:'',  shadow:'' },
+  compact: { w:620,  radius:14, titlesize:22, labelsize:16, barheight:14, compact:'1', shadow:'' },
+  large:   { w:1200, radius:22, titlesize:38, labelsize:26, barheight:28, compact:'',  shadow:'' },
+  sobre:   { w:760,  radius:8,  titlesize:24, labelsize:18, barheight:12, compact:'1', shadow:'0' }
+};
+function applyPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+  Object.keys(p).forEach(function (k) { if ($(k)) $(k).value = p[k]; });
+  render(); preview();
+}
+
+function fullUrl(q) {
+  let base = $('base').value.trim();
+  if (base && base.slice(-1) !== '/' && base.slice(-1) !== '\\') base += '/';
+  return base + $('file').value.trim() + q;
+}
+
+function render() {
+  $('url').textContent = fullUrl(buildQuery(false));
+  const w = parseInt($('w').value, 10) || 900;
+  const bars = (parseInt($('barheight').value, 10) || 22) + (parseInt($('labelsize').value, 10) || 20) + 20;
+  const h = (parseInt($('titlesize').value, 10) || 30) + bars * 4 + ($('compact').value === '1' ? 40 : 80);
+  $('obsw').textContent = Math.round(w + 80);
+  $('obsh').textContent = Math.round(h);
+}
+
+function copyUrl() {
+  navigator.clipboard.writeText($('url').textContent)
+    .then(() => { const b = document.querySelector('button'); const t = b.textContent;
+                  b.textContent = 'Copié ✓'; setTimeout(() => b.textContent = t, 1400); })
+    .catch(() => alert('Copie impossible — sélectionnez le texte à la main.'));
+}
+
+function preview() { $('prev').src = fullUrl(buildQuery(true)); }
+
+ids.forEach(id => {
+  $(id).addEventListener('input', render);
+  $(id).addEventListener('change', render);
+});
+render();
+preview();
+</script>
+</body>
+</html>
