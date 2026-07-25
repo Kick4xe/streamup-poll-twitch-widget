@@ -7,6 +7,25 @@ les événements de sondage depuis Twitch.
 Ce n'est pas un widget StreamElements. C'est un fichier HTML à ajouter comme source Navigateur
 dans OBS.
 
+## Par où commencer
+
+Tout se passe ici : **https://github.com/Kick4xe/streamup-simple_poll-twitch_widget**
+
+**Le configurateur en ligne** (pour régler l'apparence et fabriquer votre adresse) :
+https://kick4xe.github.io/streamup-simple_poll-twitch_widget/configurateur.html
+
+**Pour l'overlay, il faut télécharger les fichiers.** Bouton vert **Code** > **Download ZIP**
+sur le dépôt, puis décompressez où vous voulez sur votre PC.
+
+Contrairement à mon overlay musique, celui-ci **ne peut pas s'utiliser directement depuis une
+adresse en ligne** : il a besoin de parler à Streamer.bot sur votre machine, et les navigateurs
+refusent ce genre de connexion depuis une page https. L'explication complète est un peu plus
+bas. Le configurateur, lui, s'utilise en ligne sans problème.
+
+Ensuite : réglez l'apparence dans le configurateur, copiez ce qui vient après le nom du fichier
+(la partie qui commence par `?`), et collez-la à la suite du chemin de votre fichier local dans
+OBS.
+
 ## Avant de commencer
 
 Il faut deux choses côté Streamer.bot :
