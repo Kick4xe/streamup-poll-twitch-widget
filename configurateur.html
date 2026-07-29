@@ -58,9 +58,9 @@
   .row { display:flex; gap:10px; }
   .row > * { flex:1; }
   .out { background:var(--panel); border-radius:12px; padding:16px; }
-  code#url { display:block; word-break:break-all; font-family:ui-monospace,Consolas,monospace;
+  code#url, code#qs { display:block; word-break:break-all; font-family:ui-monospace,Consolas,monospace;
              font-size:12px; line-height:1.5; background:#141416; padding:12px; border-radius:8px;
-             border:1px solid rgba(251,249,241,.12); min-height:70px; }
+             border:1px solid rgba(251,249,241,.12); min-height:44px; }
   .btns { display:flex; gap:10px; margin-top:12px; }
   button { flex:1; padding:10px; border:0; border-radius:9px; background:var(--accent); color:#fff;
            font-family:inherit; font-weight:600; font-size:13px; cursor:pointer; }
@@ -132,8 +132,62 @@
           <div><label>Fond du panneau</label><input id="panel" type="color" value="#353535"></div>
           <div><label>Opacité du fond</label><input id="panelalpha" type="number" value="0.92" step="0.02" min="0" max="1"></div>
         </div>
-        <label>Police (Google Fonts, vide = Poppins)</label>
-        <input id="font" placeholder="Inter, Montserrat…">
+        <label>Police (Google Fonts)</label>
+        <select id="font">
+          <option value="">Poppins (par défaut)</option>
+          <optgroup label="Sans-serif — lisibles">
+            <option>Inter</option>
+            <option>Roboto</option>
+            <option>Open Sans</option>
+            <option>Lato</option>
+            <option>Montserrat</option>
+            <option>Raleway</option>
+            <option>Nunito</option>
+            <option>Rubik</option>
+            <option>Work Sans</option>
+            <option>DM Sans</option>
+            <option>Manrope</option>
+            <option>Outfit</option>
+            <option>Sora</option>
+            <option>Space Grotesk</option>
+            <option>Barlow</option>
+            <option>Archivo</option>
+            <option>Titillium Web</option>
+            <option>Fira Sans</option>
+            <option>Josefin Sans</option>
+            <option>Quicksand</option>
+            <option>Comfortaa</option>
+          </optgroup>
+          <optgroup label="Condensées et affirmées">
+            <option>Oswald</option>
+            <option>Teko</option>
+            <option>Kanit</option>
+            <option>Chakra Petch</option>
+            <option>Exo 2</option>
+            <option>Bebas Neue</option>
+            <option>Anton</option>
+          </optgroup>
+          <optgroup label="Gaming et display">
+            <option>Righteous</option>
+            <option>Orbitron</option>
+            <option>Audiowide</option>
+            <option>Michroma</option>
+            <option>Press Start 2P</option>
+            <option>VT323</option>
+          </optgroup>
+          <optgroup label="Serif">
+            <option>Playfair Display</option>
+            <option>Lora</option>
+            <option>Merriweather</option>
+          </optgroup>
+          <option value="__custom">Autre (saisir le nom exact…)</option>
+        </select>
+        <div id="fontCustomRow" style="display:none">
+          <label>Nom exact de la police sur fonts.google.com</label>
+          <input id="fontCustom" placeholder="ex. Cabin Condensed">
+        </div>
+        <p class="hint">Les polices « display » (Bebas Neue, Anton, Press Start 2P, VT323…)
+           n'existent qu'en une seule graisse : le gras sera imité par le navigateur.</p>
       </fieldset>
 
       <fieldset>
@@ -159,21 +213,40 @@
 
     <div>
       <div class="out">
-        <label style="margin-top:0">Adresse à utiliser dans OBS</label>
-        <code id="url">…</code>
+        <label style="margin-top:0">Réglages à ajouter après le chemin de votre fichier</label>
+        <code id="qs">(aucun réglage : l'apparence par défaut)</code>
         <div class="btns">
-          <button onclick="copyUrl()">Copier l'adresse</button>
-          <button class="ghost" onclick="preview()">Aperçu (démo)</button>
+          <button onclick="copyQs()">⬇ Copier les réglages pour OBS</button>
+          <button class="ghost" onclick="preview()" title="Recharge uniquement l'aperçu ci-dessous">⟳ Recharger l'aperçu</button>
+          <button class="ghost" style="flex:0 0 auto;padding:10px 14px" onclick="resetAll()" title="Tout remettre par défaut et oublier les réglages mémorisés">↺</button>
         </div>
         <p class="hint warn">
-          <b>Important :</b> cet overlay reçoit ses données de Streamer.bot par une connexion
-          locale. Les navigateurs refusent ce type de connexion depuis une page en https, donc
-          <b>utilisez le fichier en local</b> dans OBS (source Navigateur → cochez « Fichier
-          local ») plutôt qu'une adresse hébergée.
-          <br><b>En pratique :</b> laissez le champ « dossier » vide, puis gardez seulement
-          <b>la partie qui commence par « ? »</b> et collez-la à la suite du chemin de votre
-          fichier dans le champ URL d'OBS. Si vous tentez quand même l'hébergement, ouvrez
-          l'overlay avec <code>?debug=1</code> : il vous dira si la connexion est bloquée.
+          <b>Attention à ne pas confondre :</b> l'aperçu ci-dessous se met à jour tout seul, mais
+          <b>votre overlay dans OBS ne change pas</b> tant que vous n'y avez pas collé les
+          nouveaux réglages. Deux temps :
+          <br>1. vous réglez et vous contrôlez dans l'aperçu ;
+          <br>2. vous cliquez sur <b>Copier les réglages pour OBS</b>, puis vous les collez à la
+          fin du chemin de votre fichier dans la source Navigateur.
+          <br><span id="saveState"></span>
+        </p>
+        <p class="hint">
+          Dans OBS : source <b>Navigateur</b> → cochez <b>Fichier local</b> → choisissez
+          <code>poll-overlay.html</code>. Puis <b>décochez</b> « Fichier local » : le champ URL
+          contient désormais le chemin complet de votre fichier. Collez les réglages ci-dessus
+          <b>à la fin de ce chemin</b>, et validez.
+        </p>
+        <details style="margin-top:10px">
+          <summary class="hint" style="cursor:pointer">Adresse complète (si vous hébergez le fichier vous-même)</summary>
+          <code id="url" style="margin-top:8px">…</code>
+        </details>
+        <p class="hint warn">
+          <b>Pourquoi le configurateur est en ligne alors que l'overlay doit être local ?</b>
+          Parce qu'il ne fait que fabriquer du texte : il ne pilote rien et n'a aucun lien avec
+          votre fichier. Il sert à essayer les réglages et voir le rendu avant de télécharger
+          quoi que ce soit. L'overlay, lui, doit rester local pour pouvoir parler à
+          Streamer.bot (les navigateurs refusent cette connexion depuis une page en https).
+          Si vous avez déjà le dossier sur votre PC, ouvrez simplement ce configurateur depuis
+          vos fichiers : ça revient au même.
         </p>
         <p class="hint">
           Dans OBS : largeur ~<span id="obsw">1000</span>, hauteur ~<span id="obsh">400</span>.
@@ -181,6 +254,12 @@
           Prérequis : Streamer.bot connecté à Twitch, serveur WebSocket démarré
           (Servers/Clients → WebSocket Server, 127.0.0.1:8080).
           <br>L'aperçu ci-dessous fait tourner de faux sondages, sans Streamer.bot.
+          ⚠ Il est plus étroit que votre scène : le panneau s'y adapte, donc <b>les changements
+          de largeur ne s'y voient pas</b>. Ce qui se voit : tailles de texte, hauteur des barres,
+          version compacte, ombre, couleurs, police. Il se recharge tout seul à chaque
+          modification.
+          <br>⚠ <b>Dans OBS, les réglages ne se mettent pas à jour tout seuls</b> : quand vous
+          avez fini, recopiez les réglages et remplacez ceux de votre source.
         </p>
       </div>
       <iframe id="prev"></iframe>
@@ -194,7 +273,7 @@
 <script>
 "use strict";
 const ids = ['base','file','w','radius','titlesize','labelsize','barheight','compact','shadow',
-             'accent','winner','text','panel','panelalpha','font','percent','counts','rewards',
+             'accent','winner','text','panel','panelalpha','font','fontCustom','percent','counts','rewards',
              'hideAfter','host','port'];
 const $ = id => document.getElementById(id);
 const hex = v => (v || '').replace(/^#/, '');
@@ -215,7 +294,10 @@ function buildQuery(withTest) {
     if (v && v !== DEFAULTS[pair[1]]) p.push(pair[1] + '=' + v);
   });
   const pa = $('panelalpha').value; if (pa && pa !== DEFAULTS.panelalpha) p.push('panelalpha=' + pa);
-  const font = $('font').value.trim(); if (font) p.push('font=' + encodeURIComponent(font));
+  // Police : soit un choix de la liste, soit une saisie libre (option « Autre »)
+  const fontSel = $('font').value;
+  const font = (fontSel === '__custom') ? $('fontCustom').value.trim() : fontSel;
+  if (font) p.push('font=' + encodeURIComponent(font));
   if ($('compact').value === '1') p.push('compact=1');
   if ($('shadow').value === '0')  p.push('shadow=0');
   if ($('percent').value === '0') p.push('percent=0');
@@ -236,7 +318,7 @@ function applyPreset(name) {
   const p = PRESETS[name];
   if (!p) return;
   Object.keys(p).forEach(function (k) { if ($(k)) $(k).value = p[k]; });
-  render(); preview();
+  render(); preview(); saveCfg();
 }
 
 function fullUrl(q) {
@@ -246,12 +328,25 @@ function fullUrl(q) {
 }
 
 function render() {
-  $('url').textContent = fullUrl(buildQuery(false));
+  const q = buildQuery(false);
+  $('qs').textContent = q || '(aucun réglage : l\'apparence par défaut)';
+  $('url').textContent = fullUrl(q);
+  // Le champ de saisie libre n'apparaît que si l'option « Autre » est choisie
+  $('fontCustomRow').style.display = ($('font').value === '__custom') ? 'block' : 'none';
   const w = parseInt($('w').value, 10) || 900;
   const bars = (parseInt($('barheight').value, 10) || 22) + (parseInt($('labelsize').value, 10) || 20) + 20;
   const h = (parseInt($('titlesize').value, 10) || 30) + bars * 4 + ($('compact').value === '1' ? 40 : 80);
   $('obsw').textContent = Math.round(w + 80);
   $('obsh').textContent = Math.round(h);
+}
+
+function copyQs() {
+  const q = buildQuery(false);
+  if (!q) { alert("Aucun réglage à copier : l'apparence par défaut s'applique déjà."); return; }
+  navigator.clipboard.writeText(q)
+    .then(() => { const b = document.querySelector('button'); const t = b.textContent;
+                  b.textContent = 'Copié ✓'; setTimeout(() => b.textContent = t, 1400); })
+    .catch(() => alert('Copie impossible — sélectionnez le texte à la main.'));
 }
 
 function copyUrl() {
@@ -263,10 +358,60 @@ function copyUrl() {
 
 function preview() { $('prev').src = fullUrl(buildQuery(true)); }
 
+/* ----- Mémorisation des réglages dans le navigateur -----
+   Évite de tout refaire à la main quand on revient régler un détail plus tard. */
+const STORE = 'kx_poll_cfg';
+
+function saveCfg() {
+  const data = {};
+  ids.forEach(function (id) { data[id] = $(id).value; });
+  try {
+    localStorage.setItem(STORE, JSON.stringify(data));
+    setSaveState('Réglages mémorisés dans ce navigateur ✓');
+  } catch (e) {
+    setSaveState('Réglages non mémorisés (stockage du navigateur indisponible).');
+  }
+}
+
+function loadCfg() {
+  let data;
+  try { data = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) { return false; }
+  if (!data) return false;
+  Object.keys(data).forEach(function (id) {
+    // Clés inconnues ignorées : un ancien enregistrement ne doit pas casser une version plus
+    // récente du configurateur.
+    if ($(id) && typeof data[id] === 'string') $(id).value = data[id];
+  });
+  setSaveState('Réglages repris de votre dernière visite.');
+  return true;
+}
+
+function setSaveState(txt) {
+  const el = $('saveState');
+  if (el) el.textContent = txt;
+}
+
+// Remise à zéro : on oublie les réglages mémorisés, puis on recharge la page.
+function resetAll() {
+  if (!confirm('Remettre tous les réglages par défaut et oublier ceux mémorisés dans ce navigateur ?')) return;
+  try { localStorage.removeItem(STORE); } catch (e) { /* stockage indisponible */ }
+  location.reload();
+}
+
+// L'aperçu se recharge tout seul après chaque modification (léger délai pour ne pas recharger
+// à chaque frappe). Sans ça, on croit qu'un réglage « ne fait rien » alors qu'il n'a pas
+// encore été appliqué à l'aperçu.
+let previewTimer = null;
+function schedulePreview() {
+  if (previewTimer) clearTimeout(previewTimer);
+  previewTimer = setTimeout(preview, 450);
+}
+
 ids.forEach(id => {
-  $(id).addEventListener('input', render);
-  $(id).addEventListener('change', render);
+  $(id).addEventListener('input', function () { render(); schedulePreview(); saveCfg(); });
+  $(id).addEventListener('change', function () { render(); schedulePreview(); saveCfg(); });
 });
+loadCfg();      // avant le premier rendu : les champs reprennent la dernière configuration
 render();
 preview();
 </script>
